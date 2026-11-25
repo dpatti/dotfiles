@@ -5,7 +5,7 @@ name = "Doug Patti"
 email = "douglas.patti@gmail.com"
 
 [aliases]
-default = ['log', '--no-pager']
+default = ['log', '--no-pager', '--limit', '10']
 # status
 st = ['status', '--no-pager']
 # (l)og (a)ll

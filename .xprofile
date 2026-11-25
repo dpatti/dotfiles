@@ -13,3 +13,6 @@ setxkbmap -option caps:escape
 
 # Palms
 synclient AreaLeftEdge=156 AreaRightEdge=1247 AreaTopEdge=134 AreaBottomEdge=503
+
+# Scroll
+synclient HorizTwoFingerScroll=1

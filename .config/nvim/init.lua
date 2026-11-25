@@ -11,7 +11,7 @@ vim.opt.formatoptions = {
 vim.opt.textwidth = 80           -- 80 characters wide
 vim.opt.showmode = false         -- Don't display current mode since it's in the status line
 
-vim.opt.wildignorecase = true    -- Ignore case when tab-completing files
+vim.opt.wildignorecase = true    -- Ignore case when tab-completing in command mode
 vim.opt.timeoutlen = 500         -- Timeout for remaps
 vim.opt.ttimeoutlen = 10         -- Timeout for escape sequences
 vim.opt.scrolloff = 8            -- Always keep cursor 8 lines from vertical edge
@@ -26,11 +26,9 @@ vim.opt.smartcase = true         -- Search will respect case if any letter is up
 vim.opt.shortmess:append('c')    -- No completion menu errors as you're typing
 vim.opt.pumheight = 10           -- Show no more than 10 items in the popup window
 vim.opt.winborder = 'rounded'    -- Floating window border style
-
--- (revisit these?)
-vim.opt.completeopt:append('menuone')  -- Show completion popup even if there is one suggestion
-vim.opt.completeopt:append('noselect') -- Don't select, just pop up
-vim.opt.completeopt:remove('preview')  -- Don't show preview window
+vim.opt.signcolumn = 'yes'
+vim.opt.number = true
+vim.opt.diffopt:append('algorithm:patience')
 
 vim.opt.list = true
 vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
@@ -110,7 +108,7 @@ require('mini.deps').setup({ path = { package = vim.fn.stdpath('data') .. '/site
 
 -- (use now/later?)
 local add, now, later = MiniDeps.add, MiniDeps.now, MiniDeps.later
-local never = function() end
+local never = function(_) end
 add({ name = 'mini.nvim', checkout = 'stable' })
 
 require('mini.base16').setup({
@@ -136,18 +134,14 @@ require('mini.base16').setup({
   plugins = { default = true }
 })
 
-require('mini.notify').setup({
-  lsp_progress = {
-    enable = false
-  }
-})
-
-require('mini.cmdline').setup({
-  autocorrect = { enable = false },
-  autopeek = { enable = false },
-})
-require('mini.statusline').setup()
--- require('mini.completion').setup()
+now(function()
+  require('mini.notify').setup({
+    lsp_progress = {
+      enable = false
+    }
+  })
+  require('mini.statusline').setup()
+end)
 
 -- (disable virtual_text until I figure out the lua warning thing? (it doesn't
 -- work?))
@@ -188,7 +182,28 @@ do
   })
   vim.lsp.enable('lua_ls')
 
-  vim.lsp.enable('nil_ls') -- nix
+  vim.lsp.config('nixd', {
+    cmd = { 'nixd' },
+    filetypes = { 'nix' },
+    root_markers = { 'flake.nix', '.git' },
+    settings = {
+      nixd = {
+        nixpkgs = {
+          expr = 'import (builtins.getFlake (toString ./.)).inputs.nixpkgs { }',
+        },
+        formatting = {
+          command = { 'nixfmt' },
+        },
+        options = {
+          nixos = {
+            expr = '(builtins.head (builtins.attrValues (builtins.getFlake (toString ./.)).nixosConfigurations)).options',
+          },
+        },
+      },
+    },
+  })
+  vim.lsp.enable('nixd')
+
   vim.lsp.enable('ocamllsp')
   vim.lsp.enable('rust_analyzer')
 end
@@ -248,8 +263,20 @@ now(function()
   }
   require('nvim-treesitter').install(filetypes)
   vim.api.nvim_create_autocmd('FileType', {
-    pattern = filetypes,
-    callback = function() vim.treesitter.start() end,
+    callback = function(ev)
+      -- resolve filetype to language
+      local lang = vim.treesitter.language.get_lang(vim.bo[ev.buf].filetype)
+      -- try loading the parser
+      local ok, loaded = pcall(vim.treesitter.language.add, lang)
+      if ok and loaded then
+        vim.treesitter.start(ev.buf, lang)
+
+        -- enable regex syntax highlighting if there is no query for the highlights
+        if not vim.treesitter.query.get(lang, "highlights") then
+          vim.bo[ev.buf].syntax = "ON"
+        end
+      end
+    end,
   })
 end)
 
@@ -313,11 +340,22 @@ end)
 
 -- completion
 later(function()
-  add('saghen/blink.cmp')
+  add({
+    source = 'saghen/blink.cmp',
+    checkout = 'v1',
+  })
   require('blink.cmp').setup({
     keymap = { preset = 'super-tab' },
     -- (switch to rust impl?)
     fuzzy = { implementation = "lua" },
+    completion = {
+      ghost_text = { enabled = true },
+      menu = { draw = { treesitter = { 'lsp' } } },
+    },
+    cmdline = {
+      keymap = { preset = 'inherit' },
+      completion = { menu = { auto_show = true } },
+    },
   })
 end)
 
@@ -330,10 +368,12 @@ later(function()
     },
     default_format_opts = {
       lsp_format = "fallback",
+      async = true,
     },
   })
 
   -- (this overrides the outer one? make it nicer?)
+  -- (maybe I just use gq now?)
   vim.keymap.set('n', ',ff', function()
     conform.format({ async = true })
   end, { desc = '[F]ormat' })
@@ -409,62 +449,74 @@ vim.g.ale_fixers = {
 ]]
 
 -- linediff
-add('AndrewRadev/linediff.vim')
-vim.keymap.set('n', ',dm', '<cmd>LinediffMerge<CR>', { silent = true })
-vim.keymap.set('n', ',dk', '<cmd>LinediffPick<CR>', { silent = true })
-vim.keymap.set('n', ',dr', '<cmd>LinediffReset<CR>', { silent = true })
-vim.keymap.set('v', ',da', '<cmd>\'<,\'>LinediffAdd<CR>', { silent = true })
-vim.keymap.set('v', ',db', '<cmd>\'<,\'>LinediffLast<CR>', { silent = true })
+later(function()
+  add('AndrewRadev/linediff.vim')
+  vim.keymap.set('n', ',dm', '<cmd>LinediffMerge<CR>', { silent = true })
+  vim.keymap.set('n', ',dk', '<cmd>LinediffPick<CR>', { silent = true })
+  vim.keymap.set('n', ',dr', '<cmd>LinediffReset<CR>', { silent = true })
+  vim.keymap.set('v', ',da', '<cmd>\'<,\'>LinediffAdd<CR>', { silent = true })
+  vim.keymap.set('v', ',db', '<cmd>\'<,\'>LinediffLast<CR>', { silent = true })
+end)
 
 -- startify
-add('mhinz/vim-startify')
-vim.g.startify_list_order = {
-  { 'Most recently used' },
-  'dir',
-  { 'Bookmarks' },
-  'bookmarks',
-  { 'Sessions' },
-  'sessions',
-  { 'Commands' },
-  'commands',
-}
-vim.g.startify_commands = {
-  { l = { 'project tree', 'e .' } }
-}
-vim.g.startify_custom_header = { vim.fn.getcwd() }
-vim.g.startify_change_to_dir = 0
-vim.keymap.set('n', '~', '<cmd>Startify<CR>', { silent = true })
+now(function()
+  add('mhinz/vim-startify')
+  vim.g.startify_list_order = {
+    { 'Most recently used' },
+    'dir',
+    { 'Bookmarks' },
+    'bookmarks',
+    { 'Sessions' },
+    'sessions',
+    { 'Commands' },
+    'commands',
+  }
+  vim.g.startify_commands = {
+    { l = { 'project tree', 'e .' } }
+  }
+  vim.g.startify_custom_header = { vim.fn.getcwd() }
+  vim.g.startify_change_to_dir = 0
+  vim.keymap.set('n', '~', '<cmd>Startify<CR>', { silent = true })
+end)
 
 -- vim-altr
-add('kana/vim-altr')
-vim.keymap.set('n', '<leader>a', '<Plug>(altr-forward)')
-vim.fn['altr#define']('%/%.ml', '%/%.mli', '%/%_intf.ml', '%/%0.ml', '%/%0.mli', '%/%1.ml', '%/%1.mli', '%/%.mly')
+now(function()
+  add('kana/vim-altr')
+  vim.keymap.set('n', '<leader>a', '<Plug>(altr-forward)')
+  vim.fn['altr#define']('%/%.ml', '%/%.mli', '%/%_intf.ml', '%/%0.ml', '%/%0.mli', '%/%1.ml', '%/%1.mli', '%/%.mly')
+end)
 
 -- ack
-add('mileszs/ack.vim')
-vim.g.ackprg = 'rg --vimgrep'
-vim.api.nvim_create_user_command('A', function(opts)
-  vim.cmd('Ack! ' .. opts.args)
-end, { nargs = '*', complete = 'file' })
-vim.keymap.set('n', '<C-A>', '<cmd>call histadd("cmd", "A " . expand("<cword>"))<CR>:A<CR>', { silent = true })
+now(function()
+  add('mileszs/ack.vim')
+  vim.g.ackprg = 'rg --vimgrep'
+  vim.api.nvim_create_user_command('A', function(opts)
+    vim.cmd('Ack! ' .. opts.args)
+  end, { nargs = '*', complete = 'file' })
+  vim.keymap.set('n', '<C-A>', '<cmd>call histadd("cmd", "A " . expand("<cword>"))<CR>:A<CR>', { silent = true })
+end)
 
 -- git gutter
-add('airblade/vim-gitgutter')
-vim.g.gitgutter_realtime = 0
-vim.g.gitgutter_map_keys = 0
-vim.keymap.set('n', ',m', '<cmd>GitGutterNextHunk<CR>', { silent = true })
-vim.keymap.set('n', ',M', '<cmd>GitGutterPrevHunk<CR>', { silent = true })
+now(function()
+  add('airblade/vim-gitgutter')
+  vim.g.gitgutter_realtime = 0
+  vim.g.gitgutter_map_keys = 0
+  vim.keymap.set('n', ',m', '<cmd>GitGutterNextHunk<CR>', { silent = true })
+  vim.keymap.set('n', ',M', '<cmd>GitGutterPrevHunk<CR>', { silent = true })
+end)
 
 -- fzf.vim
-vim.g.fzf_vim = { command_prefix = 'Fzf' }
-add({
-  source = 'junegunn/fzf.vim',
-  depends = { 'junegunn/fzf' },
-})
-vim.keymap.set('n', '<C-_>', '<cmd>FzfRg<CR>', { silent = true }) -- Ctrl+/
-vim.keymap.set('n', '<C-P>', '<cmd>FzfGitFiles<CR>', { silent = true })
-vim.keymap.set('n', '<C-B>', '<cmd>FzfBuffers<CR>', { silent = true })
-vim.keymap.set('n', '<C-T>', '<cmd>FzfMerlin<CR>', { silent = true })
+now(function()
+  vim.g.fzf_vim = { command_prefix = 'Fzf' }
+  add({
+    source = 'junegunn/fzf.vim',
+    depends = { 'junegunn/fzf' },
+  })
+  vim.keymap.set('n', '<C-_>', '<cmd>FzfRg<CR>', { silent = true }) -- Ctrl+/
+  vim.keymap.set('n', '<C-P>', '<cmd>FzfGitFiles<CR>', { silent = true })
+  vim.keymap.set('n', '<C-B>', '<cmd>FzfBuffers<CR>', { silent = true })
+  vim.keymap.set('n', '<C-T>', '<cmd>FzfMerlin<CR>', { silent = true })
+end)
 
 -- bufkill
 add('qpkorr/vim-bufkill')

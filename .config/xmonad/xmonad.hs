@@ -56,10 +56,9 @@ scratchpadKeys =
   ]
 
 dunstKeys =
-  [ ("C-<Space>", spawn "dunstctl close")
-  , ("C-S-<Space>", spawn "dunstctl close-all")
-  , ("C-`", spawn "dunstctl history-pop")
-  , ("C-S-.", spawn "dunstctl context")
+  [ ("M-<Escape>", spawn "dunstctl close")
+  , ("M-S-<Escape>", spawn "dunstctl close-all")
+  , ("M-`", spawn "dunstctl history-pop")
   ]
 
 main = do

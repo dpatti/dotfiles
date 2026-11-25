@@ -25,6 +25,7 @@ fontconfig
 # Networking
 iwd
 impala # tui for iwd
+opensnitch
 
 # System
 btrfs-progs
@@ -81,6 +82,7 @@ xdotool # programmatic keyboard/mouse control
 jujutsu
 evtest # reading from /dev/input/eventN files
 qpdf # pdf manipulation
+dua-cli # modern ncdu
 
 # Development
 base-devel
@@ -93,6 +95,7 @@ podman
 inotify-tools # watch for rebuild
 namcap # verifying AUR packages
 capnproto
+claude-code [aur]
 
 # Terminal Apps
 alacritty
