@@ -21,7 +21,6 @@ return {
   tabular = "12437cd1b53488e24936ec4b091c9324cafee311",
   ["vim-altr"] = "fba055cf3b83a1ada5b05d694fbefd024aa93289",
   ["vim-bracketed-paste"] = "ffa3bc10ab511a646f1b30bc9345f240c15394e9",
-  ["vim-bufkill"] = "3113181d0c1bfb8719f3ddcd2e2f35a8d763d1e5",
   ["vim-endwise"] = "4994afb0cdf956d9a665a14b9c834869e602c396",
   ["vim-eunuch"] = "929490937745cd96130d3e7948f762f0aa403314",
   ["vim-fugitive"] = "3b753cf8c6a4dcde6edee8827d464ba9b8c4a6f0",

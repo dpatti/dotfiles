@@ -1,9 +1,9 @@
 -- --- Options ---------------------------------------------------------------{{{
-vim.opt.swapfile = false         -- Do not use swap files
+vim.opt.swapfile = false -- Do not use swap files
 vim.opt.undofile = true
 vim.opt.formatoptions = {
-  c = true,  -- wrap comments at textwidth
-  r = true,  -- insert comment leader
+  c = true, -- wrap comments at textwidth
+  r = true, -- insert comment leader
   o = true,
   q = true,
   l = true
@@ -28,12 +28,12 @@ vim.opt.pumheight = 10           -- Show no more than 10 items in the popup wind
 vim.opt.winborder = 'rounded'    -- Floating window border style
 vim.opt.signcolumn = 'yes'
 vim.opt.number = true
+vim.opt.report = 0               -- report how many lines a : command changes
+vim.opt.foldmethod = 'marker'    -- Use {{{ }}} for folds
 vim.opt.diffopt:append('algorithm:patience')
 
 vim.opt.list = true
 vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
-
-vim.opt.report = 0               -- report how many lines a : command changes
 
 vim.opt.comments:remove({ n = '>' }) -- > is not a comment
 vim.opt.comments:append({ b = '>' }) -- okay it kind of is, but only when there's a space after (i don't think 'n' works with 'b')
@@ -44,12 +44,11 @@ vim.opt.softtabstop = 2
 vim.opt.shiftwidth = 2
 vim.opt.expandtab = true
 
-vim.opt.foldmethod = 'marker'   -- Use {{{ }}} for folds
 
 -- --- }}}
 
 -- --- Mappings --------------------------------------------------------------{{{
-vim.g.mapleader = ','       -- Set the <leader> key to comma
+vim.g.mapleader = ',' -- Set the <leader> key to comma
 
 vim.keymap.set('t', '<C-\\><C-\\>', '<C-\\><C-n>', { desc = 'Exit terminal mode' })
 
@@ -141,6 +140,14 @@ now(function()
     }
   })
   require('mini.statusline').setup()
+
+  require('mini.bufremove').setup()
+  local bd = function(force)
+    return function() MiniBufremove.delete(0, force) end
+  end
+  vim.keymap.set('n', '<Leader>bd', bd(false), { silent = true })
+  vim.keymap.set('n', '<Leader>bD', bd(true), { silent = true })
+  vim.keymap.set('n', '<Leader>BD', bd(true), { silent = true })
 end)
 
 -- (disable virtual_text until I figure out the lua warning thing? (it doesn't
@@ -348,9 +355,20 @@ later(function()
     keymap = { preset = 'super-tab' },
     -- (switch to rust impl?)
     fuzzy = { implementation = "lua" },
+
     completion = {
-      ghost_text = { enabled = true },
-      menu = { draw = { treesitter = { 'lsp' } } },
+      ghost_text = {
+        -- Unsure about this: it seems to pick fuzzy matches too, so when I
+        -- typed 'saving' it showed a ghost 'g' and pressing tab corrects to
+        -- 'shaving'. Which doesn't make sense.
+        enabled = false
+      },
+      menu = {
+        auto_show = function()
+          return not vim.tbl_contains({ "markdown" }, vim.bo.filetype)
+        end,
+        draw = { treesitter = { 'lsp' } }
+      },
     },
     cmdline = {
       keymap = { preset = 'inherit' },
@@ -418,35 +436,6 @@ add('junegunn/rainbow_parentheses.vim')
 -- vim-ocaml
 -- add('ocaml/vim-ocaml')
 -- vim.g.ocaml_highlight_operators = 1
-
---[[
--- ale
-add('w0rp/ale')
-vim.g.ale_floating_preview = 1
-vim.g.ale_floating_window_border = { '│', '─', '╭', '╮', '╯', '╰' }
-vim.g.ale_lint_on_text_changed = 'normal'
-vim.g.ale_lint_on_insert_leave = 1
-vim.g.ale_linters = {
-  haskell = { 'hie', 'hlint', 'hdevtools', 'stack-build' },
-  -- ocaml = { 'merlin' },
-  rust = { 'cargo', 'analyzer' },
-}
-vim.g.ale_fix_on_save = 1
-vim.g.ale_fixers = {
-  -- ocaml = { 'ocamlformat' },
-  javascript = { 'prettier' },
-  javascriptreact = { 'prettier' },
-  json = { 'prettier' },
-  typescript = { 'prettier' },
-  typescriptreact = { 'prettier' },
-  rust = { 'rustfmt' },
-}
--- vim.keymap.set('n', ',ft', '<cmd>ALEHover<cr>', { silent = true })
--- vim.keymap.set('n', ',fg', '<cmd>ALEGoToDefinition<cr>', { silent = true })
--- vim.keymap.set('n', ',fd', '<cmd>ALEGoToTypeDefinition<cr>', { silent = true })
--- vim.keymap.set('n', ',fn', '<cmd>ALENextWrap<cr>', { silent = true })
--- vim.keymap.set('n', ',fe', '<cmd>ALEDetail<cr>', { silent = true })
-]]
 
 -- linediff
 later(function()
@@ -518,12 +507,6 @@ now(function()
   vim.keymap.set('n', '<C-T>', '<cmd>FzfMerlin<CR>', { silent = true })
 end)
 
--- bufkill
-add('qpkorr/vim-bufkill')
-vim.keymap.set('n', '<Leader>bd', '<cmd>BD<CR>', { silent = true })
-vim.keymap.set('n', '<Leader>bD', '<cmd>BD!<CR>', { silent = true })
-vim.keymap.set('n', '<Leader>BD', '<cmd>BD!<CR>', { silent = true })
-
 -- multiple-cursors
 add('terryma/vim-multiple-cursors')
 vim.g.multi_cursor_exit_from_visual_mode = 0
@@ -589,18 +572,12 @@ vim.g.limelight_eop = '\\ze\\n^#'
 -- --- Style and font --------------------------------------------------------{{{
 vim.opt.background = "dark"
 
--- Some ocaml overrides, some attemts to make ALE more bearable
+-- Some ocaml overrides
 vim.api.nvim_set_hl(0, 'EnclosingExpr', { ctermbg = 17, bg = '#2d362a' })
 vim.api.nvim_set_hl(0, 'SpellBad', { italic = true, undercurl = true, bg = 'NONE', sp = '#cc6666' })
 vim.api.nvim_set_hl(0, 'Operator', { link = 'Keyword' })
 -- vim.api.nvim_set_hl(0, 'ocamlPpxIdentifier', { link = 'Keyword' })
 vim.api.nvim_set_hl(0, 'sexplibUnquotedAtom', {})
-
-vim.api.nvim_set_hl(0, 'ALEError', { italic = true, undercurl = true, bg = 'NONE', sp = '#cc6666' })
-vim.api.nvim_set_hl(0, 'ALEStyleError', { link = 'ALEError' })
-vim.api.nvim_set_hl(0, 'ALEWarning', { link = 'ALEError' })
-vim.api.nvim_set_hl(0, 'ALEStyleWarning', { link = 'ALEError' })
-vim.api.nvim_set_hl(0, 'ALEInfo', { link = 'ALEError' })
 
 -- vim-typescript looks upsettingly different from vim-javascript
 vim.api.nvim_set_hl(0, 'typescriptEndColons', { link = 'jsNoise' })
